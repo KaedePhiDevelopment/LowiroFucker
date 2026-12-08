@@ -11,7 +11,6 @@ class HookModule : XposedModule() {
 
     companion object {
         private const val TAG = "LowiroFucker"
-        private const val TARGET_PACKAGE = "moe.low.arc"
     }
 
     @Volatile private var bufferSize: Int = ConfigManager.DEFAULT_BUFFER_SIZE.toInt()
@@ -37,9 +36,9 @@ class HookModule : XposedModule() {
             runCatching { NativeHook.load(moduleApk) }
                 .onFailure { log(Log.ERROR, TAG, "NativeHook load failed: ${it.stackTraceToString()}") }
         }
-        if (param.processName == TARGET_PACKAGE) {
-            installEarlyLoadHooks()
-        }
+        // The FMOD hook is generic: install the early loader hooks in every
+        // process LSPosed injects into (scope.list decides the actual apps).
+        installEarlyLoadHooks()
         loadConfig()
         runCatching {
             NativeHook.nativeUpdateConfig(fmodDspBufferLen, fmodDspNumBuffers)
@@ -118,12 +117,11 @@ class HookModule : XposedModule() {
     }
 
     override fun onPackageReady(param: PackageReadyParam) {
-        if (param.packageName != TARGET_PACKAGE) return
         appNativeLibDir = param.applicationInfo.nativeLibraryDir
         loadConfig()
 
         if (!isEnabled && !fmodEnabled) {
-            log(Log.INFO, TAG, "All hooks disabled, skipping $TARGET_PACKAGE")
+            log(Log.INFO, TAG, "All hooks disabled, skipping ${param.packageName}")
             return
         }
 
